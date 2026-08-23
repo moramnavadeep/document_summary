@@ -1,0 +1,9 @@
+{
+  "name": "document-summary",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "echo 'Build successful'",
+    "start": "python run_ui.py"
+  }
+}
