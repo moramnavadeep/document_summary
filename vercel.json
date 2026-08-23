@@ -1,14 +1,8 @@
 {
-  "builds": [
+  "rewrites": [
     {
-      "src": "run_ui.py",
-      "use": "@vercel/python"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "run_ui.py"
+      "source": "/(.*)",
+      "destination": "/api/index"
     }
   ]
 }
