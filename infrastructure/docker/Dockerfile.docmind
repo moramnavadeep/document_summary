@@ -1,0 +1,39 @@
+FROM pytorch/pytorch:2.3.0-cuda12.1-cudnn8-runtime
+
+WORKDIR /app
+
+ENV PYTHONUNBUFFERED=1 \
+    DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    git \
+    ninja-build \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install modern high-throughput inference dependencies
+RUN pip install --no-cache-dir \
+    vllm==0.4.2 \
+    transformers>=4.40.0 \
+    accelerate>=0.29.0 \
+    peft>=0.10.0 \
+    flash-attn --no-build-isolation \
+    fastapi \
+    uvicorn \
+    pydantic \
+    pydantic-settings \
+    prometheus-client
+
+COPY pyproject.toml .
+RUN pip install --no-cache-dir -e .
+
+COPY ai/ ai/
+COPY inference/ inference/
+
+EXPOSE 8001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD curl -f http://localhost:8001/health || exit 1
+
+CMD ["python", "-m", "inference.gateway.gateway", "--port", "8001", "--host", "0.0.0.0"]
