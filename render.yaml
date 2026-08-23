@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: docmind-document-summary
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python run_ui.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.8
+      - key: PORT
+        value: 10000

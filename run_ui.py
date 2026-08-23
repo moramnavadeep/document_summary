@@ -1544,8 +1544,9 @@ async def chat_api(payload: ChatPayload):
 
 
 if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 7860))
     print("=" * 75)
     print("  [DOCMIND] Assessment-Compliant Document Intelligence Platform")
-    print("  [URL] http://localhost:7860")
+    print(f"  [URL] http://localhost:{port}")
     print("=" * 75)
-    uvicorn.run(app, host="0.0.0.0", port=7860)
+    uvicorn.run(app, host="0.0.0.0", port=port)

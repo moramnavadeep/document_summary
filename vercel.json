@@ -1,0 +1,14 @@
+{
+  "builds": [
+    {
+      "src": "run_ui.py",
+      "use": "@vercel/python"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "run_ui.py"
+    }
+  ]
+}
