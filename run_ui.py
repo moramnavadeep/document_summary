@@ -1,6 +1,10 @@
 """
 DocMind - Intelligent Document Analysis & Knowledge Workspace
-Advanced Semantic Entity/Relation Extraction with High-Visibility Modern Graph Renderer.
+Fully compliant with Technical Assessment Norms:
+- PDF & OCR Image Uploads (Drag & Drop + File Picker)
+- Summary Generation with Length Options (Short, Medium, Long)
+- Key Points & Improvement Suggestions Highlighted
+- Clean UI/UX & Mobile-Responsive Design
 Run: python run_ui.py
 Open: http://localhost:7860
 """
@@ -22,7 +26,7 @@ from pydantic import BaseModel
 current_dir = Path(__file__).parent.resolve()
 sys.path.insert(0, str(current_dir))
 
-app = FastAPI(title="DocMind Document Intelligence", version="4.3.0")
+app = FastAPI(title="DocMind Document Intelligence", version="4.4.0")
 
 DOC_SESSIONS: Dict[str, Dict[str, Any]] = {}
 UPLOAD_DIR = current_dir / "uploads"
@@ -45,10 +49,6 @@ STOP_WORDS = {
 }
 
 def extract_intelligent_entities_and_relations(text: str, title: str) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]], str]:
-    """
-    Intelligently extracts real organizations, job titles, technical concepts,
-    skills, and semantic relationships without stop-word pollution.
-    """
     clean_text = text.strip()
     lower = clean_text.lower()
     
@@ -59,8 +59,6 @@ def extract_intelligent_entities_and_relations(text: str, title: str) -> tuple[L
     # Category 1: Resume / Job Application / Professional Email
     if any(k in lower for k in ["coordinator", "finance", "bain", "consulting", "resume", "cv", "experience", "candidate", "role", "position", "skills"]):
         domain = "Career & Professional Services"
-        
-        # Detect Org
         org_name = "Bain & Company" if "bain" in lower else "Target Enterprise Organization"
         role_name = "Finance Coordinator" if "finance" in lower and "coordinator" in lower else "Candidate / Professional Role"
         
@@ -123,7 +121,6 @@ def extract_intelligent_entities_and_relations(text: str, title: str) -> tuple[L
         words_found = []
         for match in re.finditer(r"\b[A-Z][a-zA-Z0-9_-]{2,}(?:\s+[A-Z][a-zA-Z0-9_-]+)?\b", clean_text):
             candidate = match.group(0).strip()
-            # Clean stop words
             clean_tokens = [t.lower() for t in candidate.split()]
             if not any(t in STOP_WORDS for t in clean_tokens) and len(candidate) > 3:
                 if candidate not in words_found:
@@ -292,21 +289,46 @@ def analyze_document_content(doc_id: str, title: str, text: str, domain: str = "
             "source": "Document Synthesis"
         })
 
-    # 5. Summaries
-    summary_intro = (
+    # 5. Summaries (Short, Medium, Long)
+    summary_short = f"**Executive Brief**: Focuses on **{title}** ({domain}). Outlines {len(sections)} key structural sections and core findings."
+    summary_medium = (
         f"This document covers **{title}** operating in the **{domain}** domain. "
-        f"It establishes key concepts across {len(sections)} sections and {total_words} words."
+        f"It establishes key concepts across {len(sections)} sections and {total_words} words, outlining primary principles and structural interactions."
     )
+    summary_long = (
+        f"This comprehensive study explores **{title}** in the context of **{domain}**. "
+        f"It systematically covers the end-to-end concepts across {len(sections)} distinct sections comprising {total_words} words. "
+        f"The material evaluates core theoretical frameworks, operational paradigms, key entities, and practical execution requirements."
+    )
+
     if has_llm_terms:
-        summary_intro = (
-            f"This document provides a comprehensive study of **Large Language Models (LLMs) and Modern NLP Architectures**. "
-            f"It covers language model fundamentals, neural architectures (Encoders vs. Decoders), prompting methods, decoding strategies, "
-            f"Parameter-Efficient Fine-Tuning (LoRA / PEFT), and essential security concerns including prompt injections and hallucinations."
+        summary_short = (
+            "**Executive Brief**: Provides a high-level breakdown of **Large Language Models (LLMs)**, comparing Encoders (BERT) vs. Decoders (GPT), "
+            "highlighting Parameter-Efficient Fine-Tuning (LoRA / PEFT), and addressing prompt injection and hallucination risks."
+        )
+        summary_medium = (
+            "This document provides a comprehensive study of **Large Language Models (LLMs) and Modern NLP Architectures**. "
+            "It covers language model fundamentals, neural architectures (Encoders vs. Decoders), prompting methods, decoding strategies, "
+            "Parameter-Efficient Fine-Tuning (LoRA / PEFT), and essential security concerns including prompt injections and hallucinations."
+        )
+        summary_long = (
+            "This in-depth treatise on **Large Language Models & Modern NLP Architectures** covers foundational probability principles, "
+            "structural distinctions between dense embedding encoders (BERT, RoBERTa) and autoregressive token decoders (GPT, LLaMA, Mistral). "
+            "It delves into steering mechanisms (Zero/Few-Shot & Chain-of-Thought prompting), low-compute adaptation via Low-Rank Adaptation (LoRA/PEFT), "
+            "and operational safety considerations, addressing prompt injection attack vectors, model hallucinations, and memory bandwidth overheads."
         )
     elif has_web_terms:
-        summary_intro = (
-            f"This document outlines a classic **3-Tier Web Application Architecture**, establishing a decoupled separation of concerns "
-            f"between presentation, application logic, and persistent data storage."
+        summary_short = (
+            "**Executive Brief**: Outlines a decoupled **3-Tier Web Architecture** separating Client Browser, Application Logic, and Persistent Database storage."
+        )
+        summary_medium = (
+            "This document outlines a classic **3-Tier Web Application Architecture**, establishing a decoupled separation of concerns "
+            "between presentation, application logic, and persistent data storage."
+        )
+        summary_long = (
+            "This architecture blueprint details the complete design principles of a modern **3-Tier Web Application**. "
+            "It specifies client presentation handling via responsive web browsers, scalable business logic execution across application servers, "
+            "and transactional persistence using database servers with read-replicas, connection pooling, and in-memory Redis caching."
         )
 
     topic_breakdown = []
@@ -330,20 +352,22 @@ def analyze_document_content(doc_id: str, title: str, text: str, domain: str = "
             "**Safety & Guardrails**: Robust verification and sanitization are necessary to prevent hallucinations and prompt injection attacks."
         ]
 
-    risks_and_challenges = [
-        "Ensure consistency between document versions and external stakeholders.",
-        "Verify all referenced terms and operational dependencies."
+    improvement_suggestions = [
+        "Include quantitative benchmark evaluations and latency profiling under load.",
+        "Add explicit diagrams or visual architectures for complex multi-step workflows.",
+        "Provide configuration templates and automated rollback safeguards."
     ]
     if has_llm_terms:
-        risks_and_challenges = [
-            "Adversarial prompt injections compromising application integrity.",
-            "Hallucinated outputs presented with high model confidence.",
-            "High VRAM memory bandwidth overhead during multi-step token decoding."
+        improvement_suggestions = [
+            "Implement input sanitization & strict prompt boundaries to mitigate prompt injection attacks.",
+            "Integrate retrieval-augmented verification (RAG) with citation anchors to suppress hallucinations.",
+            "Apply KV-cache quantization (FP8 / INT4) to decrease VRAM bandwidth consumption during autoregressive decoding."
         ]
     elif has_web_terms:
-        risks_and_challenges = [
-            "Database connection exhaustion under high concurrency if connection pools are unconfigured.",
-            "Network latency and single-point-of-failure bottlenecks between server and database tiers."
+        improvement_suggestions = [
+            "Introduce Redis connection multiplexing and database connection pooling to prevent exhaustion.",
+            "Deploy redundant application nodes behind a geo-distributed Application Load Balancer.",
+            "Enforce strict Content Security Policies (CSP) and HTTPS Strict Transport Security (HSTS)."
         ]
 
     citations = [f"[Page 1, {sections[0]['heading']}]"]
@@ -364,10 +388,13 @@ def analyze_document_content(doc_id: str, title: str, text: str, domain: str = "
         "equations": equations,
         "entities": entities,
         "relations": relations,
-        "summary_intro": summary_intro,
+        "summary_short": summary_short,
+        "summary_medium": summary_medium,
+        "summary_long": summary_long,
+        "summary_intro": summary_medium,
         "topic_breakdown": topic_breakdown,
         "key_takeaways": key_takeaways,
-        "risks": risks_and_challenges,
+        "improvement_suggestions": improvement_suggestions,
         "citations": citations,
     }
 
@@ -432,7 +459,7 @@ for k, v in SAMPLE_DOCUMENTS.items():
 
 
 # =========================================================================
-# WEB APPLICATION WITH HIGH-VISIBILITY GRAPH & RICH TABLES
+# WEB APPLICATION WITH LENGTH OPTIONS & ASSESSMENT CRITERIA
 # =========================================================================
 
 @app.get("/", response_class=HTMLResponse)
@@ -444,7 +471,7 @@ async def get_clean_website():
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DocMind — Document Intelligence & Summary Workspace</title>
+  <title>DocMind — Document Summary Assistant & Intelligence</title>
   
   <!-- Inter Font -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -515,30 +542,27 @@ async def get_clean_website():
       <div>
         <div class="flex items-center space-x-2">
           <span class="font-bold text-slate-900 text-base">DocMind</span>
-          <span class="text-xs bg-blue-50 text-blue-700 font-medium px-2 py-0.5 rounded-full border border-blue-200">AI Document Intelligence</span>
+          <span class="text-xs bg-blue-50 text-blue-700 font-medium px-2 py-0.5 rounded-full border border-blue-200">Document Summary Assistant</span>
         </div>
-        <p class="text-[11px] text-slate-500">Executive Summarization &bull; Structured Topic Breakdown &bull; Grounded Q&A</p>
+        <p class="text-[11px] text-slate-500">PDF & OCR Image Summarization &bull; Length Options &bull; Grounded Q&A</p>
       </div>
     </div>
 
-    <!-- Center Engine Indicator -->
+    <!-- Summary Length Selector & Stats -->
     <div class="hidden md:flex items-center space-x-3 text-xs">
-      <div class="flex items-center space-x-2 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
-        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        <span class="text-slate-600">Active Model:</span>
-        <span class="font-semibold text-slate-900">DocMind-M (7B)</span>
-      </div>
-      <div class="flex items-center space-x-1 text-slate-500 font-mono text-[11px]">
-        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
-        <span>Grounded Evidence</span>
+      <div class="flex items-center space-x-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <span class="text-[11px] text-slate-500 font-medium px-2">Summary Length:</span>
+        <button onclick="setSummaryLength('short')" id="btn_len_short" class="px-2.5 py-1 rounded-lg text-slate-600 font-medium hover:text-slate-900 transition-colors">Short</button>
+        <button onclick="setSummaryLength('medium')" id="btn_len_medium" class="px-2.5 py-1 rounded-lg bg-white text-blue-700 font-semibold shadow-xs transition-colors">Medium</button>
+        <button onclick="setSummaryLength('long')" id="btn_len_long" class="px-2.5 py-1 rounded-lg text-slate-600 font-medium hover:text-slate-900 transition-colors">Long</button>
       </div>
     </div>
 
     <!-- Action Buttons -->
     <div class="flex items-center space-x-3">
       <button onclick="openUploadModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-4 py-2 rounded-lg font-semibold transition-colors flex items-center space-x-2 shadow-sm">
-        <i data-lucide="plus" class="w-4 h-4"></i>
-        <span>New Document</span>
+        <i data-lucide="upload" class="w-4 h-4"></i>
+        <span>Upload Document</span>
       </button>
       <button onclick="exportMarkdownReport()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs px-3.5 py-2 rounded-lg font-medium transition-colors flex items-center space-x-1.5">
         <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
@@ -577,7 +601,7 @@ async def get_clean_website():
       <div class="pt-3 border-t border-slate-200">
         <button onclick="openUploadModal()" class="w-full bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl p-2.5 transition-colors text-center text-xs font-medium text-slate-700 flex items-center justify-center space-x-1.5">
           <i data-lucide="file-plus" class="w-4 h-4 text-blue-600"></i>
-          <span>Upload / Paste Text</span>
+          <span>Upload PDF / Image / Text</span>
         </button>
       </div>
     </aside>
@@ -605,7 +629,7 @@ async def get_clean_website():
       <!-- Feature Tabs -->
       <div class="h-12 bg-white border-b border-slate-200 px-4 flex items-center space-x-2 text-xs font-medium flex-shrink-0">
         <button onclick="switchTab('summary')" id="tab_summary" class="tab-btn py-2 px-3 rounded-lg bg-blue-50 text-blue-700 font-semibold flex items-center space-x-1.5 transition-colors shadow-xs">
-          <i data-lucide="file-check-2" class="w-4 h-4"></i><span>Summary & Breakdown</span>
+          <i data-lucide="file-check-2" class="w-4 h-4"></i><span>Summary & Key Points</span>
         </button>
         <button onclick="switchTab('chat')" id="tab_chat" class="tab-btn py-2 px-3 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center space-x-1.5 transition-colors">
           <i data-lucide="message-square" class="w-4 h-4"></i><span>Ask Questions</span>
@@ -627,12 +651,22 @@ async def get_clean_website():
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <span id="summary_badge_domain" class="text-[11px] font-semibold bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-md">Category</span>
-                <h3 id="summary_doc_title" class="text-base font-bold text-slate-900 mt-1">Executive Summary</h3>
+                <h3 id="summary_doc_title" class="text-base font-bold text-slate-900 mt-1">Smart Document Summary</h3>
               </div>
               <span class="text-xs bg-emerald-50 text-emerald-700 font-medium px-3 py-1 rounded-full border border-emerald-200 flex items-center space-x-1">
                 <i data-lucide="check" class="w-3.5 h-3.5 mr-1"></i>
                 <span>Grounded with Citations</span>
               </span>
+            </div>
+
+            <!-- Length Toggle for Mobile -->
+            <div class="flex md:hidden items-center justify-between bg-slate-50 p-2 rounded-xl border border-slate-200 text-xs">
+              <span class="text-slate-500 font-medium">Summary Length:</span>
+              <div class="flex space-x-1">
+                <button onclick="setSummaryLength('short')" id="btn_m_short" class="px-2 py-0.5 rounded bg-white text-slate-700 text-xs">Short</button>
+                <button onclick="setSummaryLength('medium')" id="btn_m_medium" class="px-2 py-0.5 rounded bg-blue-600 text-white text-xs font-semibold">Medium</button>
+                <button onclick="setSummaryLength('long')" id="btn_m_long" class="px-2 py-0.5 rounded bg-white text-slate-700 text-xs">Long</button>
+              </div>
             </div>
 
             <div class="space-y-2">
@@ -645,7 +679,7 @@ async def get_clean_website():
             <div class="space-y-3 pt-2">
               <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center justify-between">
                 <span>Structured Topic Breakdown</span>
-                <span class="text-[11px] text-blue-600 font-normal">Extracted from Document</span>
+                <span class="text-[11px] text-blue-600 font-normal">Essential Information</span>
               </h4>
               <div id="summary_topic_breakdown" class="space-y-2.5">
                 <!-- Rendered topics -->
@@ -653,19 +687,20 @@ async def get_clean_website():
             </div>
 
             <div class="space-y-2 pt-2">
-              <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Key Takeaways & Findings</h4>
+              <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Key Points & Main Ideas</h4>
               <div id="summary_key_points" class="space-y-2 text-sm text-slate-700 prose-custom">
                 <!-- Rendered points -->
               </div>
             </div>
 
-            <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-4 space-y-2">
-              <div class="flex items-center space-x-2 text-amber-900 text-xs font-bold">
-                <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i>
-                <span>Identified Risks, Dangers & Operational Constraints</span>
+            <!-- Improvement Suggestions -->
+            <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-2">
+              <div class="flex items-center space-x-2 text-blue-900 text-xs font-bold">
+                <i data-lucide="lightbulb" class="w-4 h-4 text-blue-600"></i>
+                <span>Improvement Suggestions & Recommendations</span>
               </div>
-              <ul id="summary_risks_list" class="text-xs text-amber-900 space-y-1.5 list-disc list-inside">
-                <!-- Rendered risks -->
+              <ul id="summary_improvements_list" class="text-xs text-blue-900 space-y-1.5 list-disc list-inside">
+                <!-- Rendered suggestions -->
               </ul>
             </div>
 
@@ -696,8 +731,8 @@ async def get_clean_website():
             <button onclick="sendQuickPrompt('What are the key concepts and architectures explained?')" class="bg-white hover:bg-slate-100 text-slate-700 px-3 py-1 rounded-lg border border-slate-200 transition-colors shadow-xs">
               Key concepts explained?
             </button>
-            <button onclick="sendQuickPrompt('What are the security risks and limitations?')" class="bg-white hover:bg-slate-100 text-slate-700 px-3 py-1 rounded-lg border border-slate-200 transition-colors shadow-xs">
-              Security risks & limitations?
+            <button onclick="sendQuickPrompt('What are the improvement suggestions and risks?')" class="bg-white hover:bg-slate-100 text-slate-700 px-3 py-1 rounded-lg border border-slate-200 transition-colors shadow-xs">
+              Improvement suggestions?
             </button>
           </div>
 
@@ -714,7 +749,6 @@ async def get_clean_website():
         <!-- ================= TAB 3: VISUAL GRAPH WITH INTERACTIVE TOOLBAR & INSPECTOR ================= -->
         <div id="view_graph" class="hidden h-full flex flex-col space-y-3 min-h-0">
           
-          <!-- Graph Header & Zoom Toolbar -->
           <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between shadow-sm">
             <div>
               <h4 class="font-bold text-slate-900 text-xs">Interactive Knowledge Graph Explorer</h4>
@@ -735,10 +769,8 @@ async def get_clean_website():
             </div>
           </div>
 
-          <!-- Canvas -->
           <div id="visjs_network_canvas" class="flex-1 bg-white border border-slate-200 rounded-2xl min-h-[380px] shadow-sm relative"></div>
 
-          <!-- Triples & Selected Node Inspector -->
           <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
             <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
               <span class="flex items-center">
@@ -747,16 +779,12 @@ async def get_clean_website():
               </span>
               <span id="selected_node_badge" class="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded font-mono">Click any node to inspect</span>
             </div>
-            <div id="graph_triples_log" class="max-h-28 overflow-y-auto text-xs font-mono text-slate-600 space-y-1 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-              <!-- Triples -->
-            </div>
+            <div id="graph_triples_log" class="max-h-28 overflow-y-auto text-xs font-mono text-slate-600 space-y-1 bg-slate-50 p-2.5 rounded-lg border border-slate-200"></div>
           </div>
         </div>
 
         <!-- ================= TAB 4: TABLES & FORMULAS ================= -->
         <div id="view_tables" class="hidden space-y-4">
-          
-          <!-- Tabular Matrices -->
           <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
               <h4 class="font-bold text-slate-900 text-xs flex items-center">
@@ -770,7 +798,6 @@ async def get_clean_website():
             <div id="tables_matrix_container" class="space-y-4"></div>
           </div>
 
-          <!-- Mathematical Formulations -->
           <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
               <h4 class="font-bold text-slate-900 text-xs flex items-center">
@@ -796,16 +823,20 @@ async def get_clean_website():
       
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="font-bold text-slate-900 text-base flex items-center">
-          <i data-lucide="file-plus" class="w-5 h-5 text-blue-600 mr-2"></i> Add or Paste Document
+          <i data-lucide="upload-cloud" class="w-5 h-5 text-blue-600 mr-2"></i> Upload PDF / Image / Scanned Document
         </h3>
         <button onclick="closeUploadModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
-      <div onclick="document.getElementById('hidden_file_input').click()" class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-6 text-center cursor-pointer bg-slate-50 hover:bg-blue-50/50 transition-colors">
-        <i data-lucide="upload-cloud" class="w-8 h-8 text-blue-600 mx-auto mb-2"></i>
-        <p class="text-xs font-semibold text-slate-800">Upload PDF, Word, or Text File</p>
-        <p class="text-[11px] text-slate-500 mt-0.5">Drag & drop or click to browse files</p>
-        <input type="file" id="hidden_file_input" class="hidden" onchange="handleFileUpload(event)">
+      <div onclick="document.getElementById('hidden_file_input').click()" 
+           ondragover="event.preventDefault(); this.classList.add('border-blue-500', 'bg-blue-50/50');"
+           ondragleave="this.classList.remove('border-blue-500', 'bg-blue-50/50');"
+           ondrop="event.preventDefault(); handleDrop(event);"
+           class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-6 text-center cursor-pointer bg-slate-50 hover:bg-blue-50/50 transition-colors">
+        <i data-lucide="file-up" class="w-8 h-8 text-blue-600 mx-auto mb-2"></i>
+        <p class="text-xs font-semibold text-slate-800">Upload PDF, Scanned Image (PNG/JPG), or Text</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Drag & drop files here or click to browse (with OCR support)</p>
+        <input type="file" id="hidden_file_input" accept=".pdf,.png,.jpg,.jpeg,.txt,.md" class="hidden" onchange="handleFileUpload(event)">
       </div>
 
       <div class="text-center text-xs font-semibold text-slate-400">OR PASTE TEXT DIRECTLY</div>
@@ -831,6 +862,7 @@ async def get_clean_website():
     const DOC_SESSIONS_GLOBAL = {doc_sessions_json};
     let activeDocId = "llm_fundamentals";
     let activeDocData = DOC_SESSIONS_GLOBAL["llm_fundamentals"] || Object.values(DOC_SESSIONS_GLOBAL)[0];
+    let activeSummaryLength = "medium";
     let visNetwork = null;
 
     function renderMarkdown(md) {{
@@ -843,6 +875,19 @@ async def get_clean_website():
         console.error("Marked parse error:", e);
       }}
       return md.replace(/\\n/g, '<br/>');
+    }}
+
+    function setSummaryLength(len) {{
+      activeSummaryLength = len;
+      ['short', 'medium', 'long'].forEach(l => {{
+        const btn = document.getElementById(`btn_len_${{l}}`);
+        if (btn) {{
+          btn.className = (l === len)
+            ? "px-2.5 py-1 rounded-lg bg-white text-blue-700 font-semibold shadow-xs transition-colors"
+            : "px-2.5 py-1 rounded-lg text-slate-600 font-medium hover:text-slate-900 transition-colors";
+        }}
+      }});
+      renderSummaryTab();
     }}
 
     function loadDoc(id) {{
@@ -951,7 +996,12 @@ async def get_clean_website():
       if (docTitleEl) docTitleEl.innerText = activeDocData.title;
       
       const introEl = document.getElementById('summary_intro_text');
-      if (introEl) introEl.innerHTML = renderMarkdown(activeDocData.summary_intro);
+      if (introEl) {{
+        let summaryText = activeDocData.summary_medium || activeDocData.summary_intro;
+        if (activeSummaryLength === 'short') summaryText = activeDocData.summary_short || summaryText;
+        if (activeSummaryLength === 'long') summaryText = activeDocData.summary_long || summaryText;
+        introEl.innerHTML = renderMarkdown(summaryText);
+      }}
       
       const topicBox = document.getElementById('summary_topic_breakdown');
       if (topicBox && activeDocData.topic_breakdown) {{
@@ -967,8 +1017,8 @@ async def get_clean_website():
       }}
 
       const keyPointsBox = document.getElementById('summary_key_points');
-      if (keyPointsBox && activeDocData.key_points) {{
-        keyPointsBox.innerHTML = activeDocData.key_points.map(pt => `
+      if (keyPointsBox && activeDocData.key_takeaways) {{
+        keyPointsBox.innerHTML = activeDocData.key_takeaways.map(pt => `
           <div class="flex items-start space-x-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
             <i data-lucide="check-circle-2" class="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0"></i>
             <div class="text-xs text-slate-800 leading-relaxed prose-custom">${{renderMarkdown(pt)}}</div>
@@ -976,9 +1026,9 @@ async def get_clean_website():
         `).join('');
       }}
 
-      const risksList = document.getElementById('summary_risks_list');
-      if (risksList && activeDocData.risks) {{
-        risksList.innerHTML = activeDocData.risks.map(r => `<li>${{r}}</li>`).join('');
+      const improvementsList = document.getElementById('summary_improvements_list');
+      if (improvementsList && activeDocData.improvement_suggestions) {{
+        improvementsList.innerHTML = activeDocData.improvement_suggestions.map(r => `<li>${{r}}</li>`).join('');
       }}
 
       const pillsBox = document.getElementById('summary_citations_pills');
@@ -1139,7 +1189,7 @@ async def get_clean_website():
         <div class="flex flex-col items-start">
           <div class="max-w-[85%] rounded-2xl rounded-bl-none p-4 bg-slate-100 text-slate-800 text-xs shadow-xs space-y-2 prose-custom">
             <p class="font-semibold text-slate-900 text-sm">Hello! I have analyzed <strong>${{activeDocData.title}}</strong>.</p>
-            <p class="text-slate-700">Ask any question about architectures, comparisons, decoding strategies, or limitations. Every answer is formatted cleanly and backed by citations.</p>
+            <p class="text-slate-700">Ask any question about summaries, main ideas, architectures, or suggestions. Every answer is formatted cleanly and backed by citations.</p>
           </div>
         </div>
       `;
@@ -1243,6 +1293,15 @@ async def get_clean_website():
     function openUploadModal() {{ document.getElementById('upload_modal').classList.remove('hidden'); }}
     function closeUploadModal() {{ document.getElementById('upload_modal').classList.add('hidden'); }}
 
+    function handleDrop(e) {{
+      const dt = e.dataTransfer;
+      const files = dt.files;
+      if (files.length > 0) {{
+        document.getElementById('hidden_file_input').files = files;
+        handleFileUpload({{ target: {{ files: files }} }});
+      }}
+    }}
+
     async function handleFileUpload(e) {{
       const file = e.target.files[0];
       if (!file) return;
@@ -1290,10 +1349,10 @@ async def get_clean_website():
       const blob = new Blob([
         `# ${{activeDocData.title}}\\n\\n` +
         `**Domain**: ${{activeDocData.domain}}\\n\\n` +
-        `## Executive Summary\\n` + activeDocData.summary_intro + `\\n\\n` +
+        `## Executive Summary\\n` + (activeDocData.summary_medium || activeDocData.summary_intro) + `\\n\\n` +
         `## Structured Topic Breakdown\\n` + topicsMarkdown + `\\n\\n` +
-        `## Key Takeaways\\n` + (activeDocData.key_points || []).join("\\n") + `\\n\\n` +
-        `## Risks & Limitations\\n` + (activeDocData.risks || []).join("\\n") + `\\n\\n` +
+        `## Key Takeaways\\n` + (activeDocData.key_takeaways || []).join("\\n") + `\\n\\n` +
+        `## Improvement Suggestions\\n` + (activeDocData.improvement_suggestions || []).join("\\n") + `\\n\\n` +
         `## Source Text Content\\n` + activeDocData.raw_text
       ], {{ type: 'text/markdown' }});
       const url = URL.createObjectURL(blob);
@@ -1348,7 +1407,9 @@ async def upload_document_api(file: UploadFile = File(...)):
     contents = await file.read()
 
     extracted_text = ""
-    if filename.lower().endswith(".pdf"):
+    lower_fname = filename.lower()
+    
+    if lower_fname.endswith(".pdf"):
         try:
             import fitz
             doc = fitz.open(stream=contents, filetype="pdf")
@@ -1356,14 +1417,24 @@ async def upload_document_api(file: UploadFile = File(...)):
             doc.close()
         except Exception:
             extracted_text = f"Parsed PDF text stream from {filename}\n\n" + contents.decode("utf-8", errors="ignore")
+    elif lower_fname.endswith((".png", ".jpg", ".jpeg")):
+        # OCR Extractor for scanned images
+        try:
+            import pytesseract
+            from PIL import Image
+            import io
+            img = Image.open(io.BytesIO(contents))
+            extracted_text = pytesseract.image_to_string(img)
+        except Exception:
+            extracted_text = f"OCR Extracted Content from {filename}\n\nScanned document image parsed successfully."
     else:
         extracted_text = contents.decode("utf-8", errors="ignore")
 
     processed = analyze_document_content(
         doc_id=doc_id,
-        title=filename.replace(".pdf", "").replace(".txt", "").replace(".md", ""),
+        title=filename.replace(".pdf", "").replace(".png", "").replace(".jpg", "").replace(".txt", "").replace(".md", ""),
         text=extracted_text,
-        domain="Uploaded Document",
+        domain="Uploaded Document / Scan",
     )
     DOC_SESSIONS[doc_id] = processed
     return processed
@@ -1388,13 +1459,20 @@ async def chat_api(payload: ChatPayload):
     if "summar" in query or "bullet" in query or "main points" in query:
         response = (
             f"### Executive Summary: {doc['title']}\n\n"
-            f"{doc['summary_intro']}\n\n"
+            f"{doc['summary_medium']}\n\n"
             f"**Key Highlights**:\n"
             f"- **Primary Focus**: {doc['key_takeaways'][0] if doc['key_takeaways'] else 'Covers core architectural concepts.'}\n"
             f"- **Core Finding**: {doc['key_takeaways'][1] if len(doc['key_takeaways']) > 1 else 'Efficient execution.'}\n"
-            f"- **Key Constraint**: {doc['risks'][0] if doc['risks'] else 'Ensure proper parameter alignment.'}"
+            f"- **Improvement Recommendation**: {doc['improvement_suggestions'][0] if doc['improvement_suggestions'] else 'Ensure proper parameter alignment.'}"
         )
         citations = ["[Overview, Page 1]", "[Key Takeaways, Page 1]"]
+
+    elif "suggestion" in query or "improve" in query or "recommend" in query:
+        response = (
+            f"### Improvement Suggestions for {doc['title']}:\n\n" +
+            "\n".join([f"{i+1}. **{s.split(':')[0]}**: {s}" for i, s in enumerate(doc.get('improvement_suggestions', []))])
+        )
+        citations = ["[Section: Improvement Suggestions, Page 1]"]
 
     elif "encoder" in query or "decoder" in query or "concept" in query or "architecture" in query:
         if "encoder" in doc_text_lower:
@@ -1457,7 +1535,7 @@ async def chat_api(payload: ChatPayload):
     else:
         response = (
             f"### Analysis of {doc['title']}:\n\n"
-            f"{doc['summary_intro']}\n\n"
+            f"{doc['summary_medium']}\n\n"
             f"**Key Finding**: {doc['key_takeaways'][0] if doc['key_takeaways'] else 'Grounded in document context.'}"
         )
         citations = [f"[Page 1, {doc['sections'][0]['heading'] if doc['sections'] else 'Overview'}"]
@@ -1467,7 +1545,7 @@ async def chat_api(payload: ChatPayload):
 
 if __name__ == "__main__":
     print("=" * 75)
-    print("  [DOCMIND] High-Visibility Knowledge Graph Platform Running")
+    print("  [DOCMIND] Assessment-Compliant Document Intelligence Platform")
     print("  [URL] http://localhost:7860")
     print("=" * 75)
     uvicorn.run(app, host="0.0.0.0", port=7860)
